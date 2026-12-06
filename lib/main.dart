@@ -1962,7 +1962,7 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Privacidade, Cofre & Transparência (LGPD)',
+                        'Segurança, Atualização & Dados Locais',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
@@ -1973,7 +1973,7 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Seus dados de saúde ficam salvos exclusivamente neste aparelho, sem anúncios ou envio externo. A internet é usada apenas para conferir novas versões públicas no GitHub.',
+                  'Seus dados ficam salvos apenas neste aparelho, sem anúncios ou envio externo.',
                   style: TextStyle(fontSize: 12.5),
                 ),
                 const SizedBox(height: 12),
@@ -1990,11 +1990,6 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
                       onPressed: () => _checkForUpdatesManually(context),
                       icon: const Icon(Icons.system_update_outlined, size: 18),
                       label: const Text('Procurar atualização'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => _showPrivacyAuditSheet(context),
-                      icon: const Icon(Icons.verified_user_outlined, size: 18),
-                      label: const Text('Auditoria LGPD'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => _confirmWipeLocalDataDialog(context),
@@ -2063,19 +2058,21 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
                   const Divider(height: 20),
                   Row(
                     children: [
-                      const Text(
-                        'Checklist de Perguntas para a Consulta:',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13.5,
+                      const Expanded(
+                        child: Text(
+                          'Perguntas para a consulta:',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13.5,
+                          ),
                         ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 8),
                       TextButton.icon(
                         onPressed: () =>
                             _showAddQuestionDialog(context, app.id),
                         icon: const Icon(Icons.add_comment_outlined, size: 16),
-                        label: const Text('Anexar Dúvida'),
+                        label: const Text('Nova dúvida'),
                       ),
                     ],
                   ),
@@ -2502,111 +2499,6 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
         ),
       );
     }
-  }
-
-  void _showPrivacyAuditSheet(BuildContext context) {
-    final audit = c.securityAudit;
-    final perms = (audit['permissions'] as List?) ?? const [];
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (ctx) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.82,
-        maxChildSize: 0.95,
-        builder: (ctx, scrollController) => ListView(
-          controller: scrollController,
-          padding: const EdgeInsets.all(20),
-          children: [
-            const Row(
-              children: [
-                Icon(Icons.verified_user, color: Color(0xFF00A86B), size: 32),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Escudo de Privacidade DrogaBit',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Auditoria real executada em tempo de execução no pacote instalado versus o APK original do MyTherapy:',
-            ),
-            const SizedBox(height: 14),
-            Card(
-              color: const Color(0xFF00A86B).withValues(alpha: 0.1),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Status do DrogaBit (Dados 100% Locais):',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '• Permissão de INTERNET: ${audit['hasInternet'] == true ? "USADA APENAS PARA CONFERIR ATUALIZAÇÕES PÚBLICAS NO GITHUB (ZERO ENVIO DE DADOS)" : "AUSENTE"}',
-                    ),
-                    Text(
-                      '• Permissão de GPS / Localização: ${audit['hasLocation'] == true ? "PRESENTE" : "AUSENTE"}',
-                    ),
-                    Text(
-                      '• ID de Publicidade (AD_ID): ${audit['hasAdId'] == true ? "PRESENTE" : "AUSENTE"}',
-                    ),
-                    const Text(
-                      '• Criptografia de Backup: AES-256-GCM + PBKDF2-HMAC-SHA256 (65.536 iterações)',
-                    ),
-                    Text(
-                      '• Permissões totais declaradas (${perms.length}): ${perms.join(", ")}',
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      '• Direitos LGPD: dados tratados localmente para uso pessoal, exportação criptografada sob sua senha e exclusão integral a qualquer momento.',
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '🚫 O que foi eliminado do MyTherapy original (176 MB):',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    SizedBox(height: 6),
-                    Text(
-                      '• 6 Redes de Anúncios removidas: Google AdMob, Meta Audience Network, TikTok Pangle (18 Activities), Unity Ads, Vungle e Mintegral.',
-                    ),
-                    Text(
-                      '• 4 Rastreadores Comportamentais removidos: AppsFlyer, CleverTap, Firebase Analytics/RemoteConfig e Sentry NDK.',
-                    ),
-                    Text(
-                      '• Removidas as permissões ACCESS_FINE_LOCATION (GPS preciso), DETECT_SCREEN_CAPTURE (detector de print) e AD_ID.',
-                    ),
-                    Text(
-                      '• Removido o bloqueio de datas do calendário que exigia assistir vídeo publicitário.',
-                    ),
-                    Text(
-                      '• Removido o envio de relatório PDF por e-mail não criptografado a partir de servidor externo.',
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   void _showDrugInteractionsModal(BuildContext context) {
