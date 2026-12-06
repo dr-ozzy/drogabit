@@ -9,6 +9,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.util.Base64
 import androidx.core.app.ActivityCompat
@@ -40,6 +41,57 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "getStorageDir" -> {
                         result.success(applicationContext.filesDir.absolutePath)
+                    }
+                    "getAppVersion" -> {
+                        try {
+                            val pkgInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                packageManager.getPackageInfo(
+                                    packageName,
+                                    PackageManager.PackageInfoFlags.of(0)
+                                )
+                            } else {
+                                @Suppress("DEPRECATION")
+                                packageManager.getPackageInfo(packageName, 0)
+                            }
+                            result.success(pkgInfo.versionName ?: "1.3.0")
+                        } catch (e: Exception) {
+                            result.success("1.3.0")
+                        }
+                    }
+                    "openUrl" -> {
+                        val url = call.argument<String>("url") ?: ""
+                        if (url.startsWith("https://github.com/dr-ozzy/drogabit/")) {
+                            try {
+                                val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                startActivity(viewIntent)
+                                result.success(true)
+                            } catch (e: Exception) {
+                                result.success(false)
+                            }
+                        } else {
+                            result.success(false)
+                        }
+                    }
+                    "getUpdatePrefs" -> {
+                        val prefs = getSharedPreferences("drogabit_update_prefs", Context.MODE_PRIVATE)
+                        result.success(
+                            mapOf(
+                                "lastCheckMs" to prefs.getLong("last_check_ms", 0L),
+                                "dismissedVersion" to (prefs.getString("dismissed_version", "") ?: "")
+                            )
+                        )
+                    }
+                    "saveUpdatePrefs" -> {
+                        val prefs = getSharedPreferences("drogabit_update_prefs", Context.MODE_PRIVATE)
+                        val editor = prefs.edit()
+                        val lastCheckMs = call.argument<Number>("lastCheckMs")?.toLong()
+                        val dismissedVersion = call.argument<String>("dismissedVersion")
+                        if (lastCheckMs != null) editor.putLong("last_check_ms", lastCheckMs)
+                        if (dismissedVersion != null) editor.putString("dismissed_version", dismissedVersion)
+                        editor.apply()
+                        result.success(true)
                     }
                     "requestNotificationPermission" -> {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

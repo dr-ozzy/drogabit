@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'models/drogabit_models.dart';
+import 'services/atualizacao.dart';
 import 'services/drogabit_controller.dart';
 
 void main() {
@@ -75,6 +76,12 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
   String? _selectedTreatmentIdForTablet;
 
   DrogaBitController get c => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    Atualizacao.instancia.verificar();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -435,6 +442,17 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
       ),
       children: [
         _buildSimpleDateHeader(context),
+        ListenableBuilder(
+          listenable: Atualizacao.instancia,
+          builder: (context, _) {
+            final nova = Atualizacao.instancia.aviso;
+            if (nova == null) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: _buildUpdateNoticeCard(context, nova),
+            );
+          },
+        ),
         const SizedBox(height: 10),
         if (grouped.isEmpty)
           _buildEmptyTodayCard(context)
@@ -448,6 +466,70 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
           ),
         const SizedBox(height: 88),
       ],
+    );
+  }
+
+  Widget _buildUpdateNoticeCard(BuildContext context, VersaoPublicada versao) {
+    final cores = Theme.of(context).colorScheme;
+    return Card(
+      color: cores.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.system_update, color: cores.onPrimaryContainer),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Nova versão do DrogaBit: ${versao.versao}',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: cores.onPrimaryContainer,
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 36, top: 4, right: 8),
+              child: Text(
+                'Baixe o arquivo e toque em Atualizar. Seus medicamentos e registros continuam salvos no celular.',
+                style: TextStyle(color: cores.onPrimaryContainer, fontSize: 13),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: Atualizacao.instancia.dispensar,
+                  child: const Text('Agora não'),
+                ),
+                const SizedBox(width: 4),
+                FilledButton.icon(
+                  icon: const Icon(Icons.download, size: 18),
+                  label: const Text('Baixar atualização'),
+                  onPressed: () async {
+                    final ok = await Atualizacao.instancia.abrirDownload(versao);
+                    if (!ok && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Não foi possível abrir o navegador para baixar a atualização.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1891,7 +1973,7 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Seus dados de saúde ficam salvos exclusivamente neste aparelho, sem internet, anúncios ou envio externo.',
+                  'Seus dados de saúde ficam salvos exclusivamente neste aparelho, sem anúncios ou envio externo. A internet é usada apenas para conferir novas versões públicas no GitHub.',
                   style: TextStyle(fontSize: 12.5),
                 ),
                 const SizedBox(height: 12),
@@ -1903,6 +1985,11 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
                       onPressed: () => _showVaultSettingsDialog(context),
                       icon: const Icon(Icons.lock_outline, size: 18),
                       label: const Text('Cofre & PIN'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => _checkForUpdatesManually(context),
+                      icon: const Icon(Icons.system_update_outlined, size: 18),
+                      label: const Text('Procurar atualização'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => _showPrivacyAuditSheet(context),
@@ -2360,6 +2447,63 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
     }
   }
 
+  Future<void> _checkForUpdatesManually(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final atual = await Atualizacao.instancia.versaoInstalada();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('Verificando atualizações (versão atual $atual)...'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+    try {
+      final nova = await Atualizacao.instancia.verificar(forcar: true);
+      if (!context.mounted) return;
+      messenger.hideCurrentSnackBar();
+      if (nova != null) {
+        showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text('Nova versão disponível: ${nova.versao}'),
+            content: Text(
+              'Você está usando a versão $atual. Baixe o arquivo e toque em Atualizar; seus medicamentos continuam salvos no celular.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Agora não'),
+              ),
+              FilledButton.icon(
+                icon: const Icon(Icons.download, size: 18),
+                label: const Text('Baixar atualização'),
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  await Atualizacao.instancia.abrirDownload(nova);
+                },
+              ),
+            ],
+          ),
+        );
+      } else {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('Você já está na versão mais recente ($atual).'),
+          ),
+        );
+      }
+    } catch (_) {
+      if (!context.mounted) return;
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Não foi possível consultar o GitHub agora. Verifique sua conexão.',
+          ),
+        ),
+      );
+    }
+  }
+
   void _showPrivacyAuditSheet(BuildContext context) {
     final audit = c.securityAudit;
     final perms = (audit['permissions'] as List?) ?? const [];
@@ -2401,12 +2545,12 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      '✅ Status do DrogaBit (Air-Gapped por Manifesto):',
+                      'Status do DrogaBit (Dados 100% Locais):',
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      '• Permissão de INTERNET: ${audit['hasInternet'] == true ? "PRESENTE" : "AUSENTE (Bloqueio Físico pelo Android)"}',
+                      '• Permissão de INTERNET: ${audit['hasInternet'] == true ? "USADA APENAS PARA CONFERIR ATUALIZAÇÕES PÚBLICAS NO GITHUB (ZERO ENVIO DE DADOS)" : "AUSENTE"}',
                     ),
                     Text(
                       '• Permissão de GPS / Localização: ${audit['hasLocation'] == true ? "PRESENTE" : "AUSENTE"}',
