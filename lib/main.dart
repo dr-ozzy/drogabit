@@ -2056,16 +2056,16 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Row(
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 6,
                         children: [
                           Chip(
                             label: Text('Atual: ${s.oldTimes.join(", ")}'),
                             visualDensity: VisualDensity.compact,
                           ),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 8),
-                            child: Icon(Icons.arrow_forward, size: 16),
-                          ),
+                          const Icon(Icons.arrow_forward, size: 16),
                           Chip(
                             backgroundColor:
                                 const Color(0xFF00995C).withValues(alpha: 0.16),
@@ -2846,13 +2846,18 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
                     Expanded(
                       child: DropdownButtonFormField<String>(
                         initialValue: units.contains(unit) ? unit : units.first,
+                        isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Unidade',
                           border: OutlineInputBorder(),
                         ),
                         items: units
-                            .map((u) =>
-                                DropdownMenuItem(value: u, child: Text(u)))
+                            .map(
+                              (u) => DropdownMenuItem(
+                                value: u,
+                                child: Text(u, overflow: TextOverflow.ellipsis),
+                              ),
+                            )
                             .toList(),
                         onChanged: (v) {
                           if (v != null) setStateSheet(() => unit = v);
@@ -2864,6 +2869,7 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
                 const SizedBox(height: 10),
                 DropdownButtonFormField<FrequencyType>(
                   initialValue: freq,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Frequência',
                     border: OutlineInputBorder(),
@@ -2871,24 +2877,32 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
                   items: const [
                     DropdownMenuItem(
                       value: FrequencyType.daily,
-                      child: Text('Diariamente'),
+                      child: Text('Diariamente', overflow: TextOverflow.ellipsis),
                     ),
                     DropdownMenuItem(
                       value: FrequencyType.everyXHours,
-                      child: Text('A cada X horas (6/6h, 8/8h, 12/12h)'),
+                      child: Text(
+                        'A cada X horas (6/6h, 8/8h, 12/12h)',
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     DropdownMenuItem(
                       value: FrequencyType.everyXDays,
-                      child: Text('A cada X dias'),
+                      child: Text('A cada X dias', overflow: TextOverflow.ellipsis),
                     ),
                     DropdownMenuItem(
                       value: FrequencyType.cyclic,
-                      child:
-                          Text('Modo Cíclico (ex.: 21 dias ativo / 7 pausa)'),
+                      child: Text(
+                        'Modo Cíclico (ex.: 21 dias ativo / 7 pausa)',
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     DropdownMenuItem(
                       value: FrequencyType.asNeeded,
-                      child: Text('Quando necessário (SOS / Sem alarme)'),
+                      child: Text(
+                        'Quando necessário (SOS / Sem alarme)',
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                   onChanged: (v) {
@@ -2908,12 +2922,18 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
                 DropdownButtonFormField<String>(
                   initialValue:
                       advices.contains(advice) ? advice : advices.first,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Recomendação Alimentar',
                     border: OutlineInputBorder(),
                   ),
                   items: advices
-                      .map((a) => DropdownMenuItem(value: a, child: Text(a)))
+                      .map(
+                        (a) => DropdownMenuItem(
+                          value: a,
+                          child: Text(a, overflow: TextOverflow.ellipsis),
+                        ),
+                      )
                       .toList(),
                   onChanged: (v) {
                     if (v != null) setStateSheet(() => advice = v);
