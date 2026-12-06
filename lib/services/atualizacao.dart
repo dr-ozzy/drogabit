@@ -37,7 +37,7 @@ class Atualizacao extends ChangeNotifier {
   static const _endereco =
       'https://api.github.com/repos/dr-ozzy/drogabit/releases/latest';
   static const _intervalo = Duration(hours: 20);
-  static const _versaoFallback = '1.4.3';
+  static const _versaoFallback = '1.4.4';
 
   String? instalada;
   VersaoPublicada? nova;
@@ -167,8 +167,32 @@ class Atualizacao extends ChangeNotifier {
     }
   }
 
+  /// Remove arquivos .apk antigos deixados no cache após uma atualização.
+  Future<void> limparInstaladoresAntigos() async {
+    if (baixando) return;
+    try {
+      final cacheDir =
+          await _channel.invokeMethod<String>('getUpdateCacheDir');
+      if (cacheDir == null || cacheDir.isEmpty) return;
+      final dir = Directory(cacheDir);
+      if (!await dir.exists()) return;
+      await for (final entity in dir.list()) {
+        if (entity is File && entity.path.toLowerCase().endsWith('.apk')) {
+          try {
+            await entity.delete();
+          } catch (_) {}
+        }
+      }
+      _arquivoBaixadoVersao = null;
+      _arquivoBaixadoPath = null;
+    } catch (_) {}
+  }
+
   /// Consulta o GitHub. Sem [forcar], respeita o intervalo de 20 horas.
   Future<VersaoPublicada?> verificar({bool forcar = false}) async {
+    if (!forcar) {
+      await limparInstaladoresAntigos();
+    }
     HttpClient? client;
     try {
       int ultimaMs = 0;
