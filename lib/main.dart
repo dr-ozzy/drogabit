@@ -1513,15 +1513,6 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
         .where((l) => l.value1 != null && l.value2 != null)
         .toList()
       ..sort((a, b) => b.resolvedAtIso.compareTo(a.resolvedAtIso));
-    final glucoseLogs = logs
-        .where(
-          (l) =>
-              l.value1 != null &&
-              l.value2 == null &&
-              l.unit.toLowerCase().contains('mg/dl'),
-        )
-        .toList()
-      ..sort((a, b) => b.resolvedAtIso.compareTo(a.resolvedAtIso));
 
     final profile = c.activeProfile;
     final heightM = (profile.heightCm / 100.0).clamp(1.0, 2.5);
@@ -1702,85 +1693,6 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
                             child: Text(
                               '$classification • Pulso: $pulse bpm',
                               style: const TextStyle(fontSize: 13),
-                            ),
-                          ),
-                          Text(
-                            '${l.dateKey} ${l.scheduledTime}',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Painel de Glicemia Capilar
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.bloodtype, color: Color(0xFFFF9600)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Glicemia Capilar (Alvo: ${c.glucoseTargetMin}–${c.glucoseTargetMax} mg/dL)',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15.5,
-                        ),
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => _showQuickSpontaneousVitalDialog(
-                        context,
-                        isBloodPressure: false,
-                      ),
-                      icon: const Icon(Icons.add, size: 16),
-                      label: const Text('Nova Glicemia'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                if (glucoseLogs.isEmpty)
-                  const Text('Nenhuma medição de glicemia registrada.')
-                else
-                  ...glucoseLogs.take(5).map((l) {
-                    final val = l.value1!.round();
-                    final inRange =
-                        val >= c.glucoseTargetMin && val <= c.glucoseTargetMax;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        children: [
-                          Icon(
-                            inRange
-                                ? Icons.check_circle
-                                : Icons.warning_amber_rounded,
-                            size: 18,
-                            color: inRange
-                                ? const Color(0xFF00995C)
-                                : const Color(0xFFD97706),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '$val mg/dL',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              inRange
-                                  ? 'Dentro da meta'
-                                  : 'Fora do intervalo alvo',
-                              style: const TextStyle(fontSize: 12.5),
                             ),
                           ),
                           Text(
@@ -2594,34 +2506,6 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
               onTap: () {
                 Navigator.pop(ctx);
                 _showQuickSpontaneousVitalDialog(context, isBloodPressure: true);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.bloodtype, color: Color(0xFFFF9600)),
-              title: const Text('Registrar Glicemia Capilar Agora'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _showQuickSpontaneousVitalDialog(
-                  context,
-                  isBloodPressure: false,
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.water_drop, color: Color(0xFF0092BC)),
-              title: const Text('Registrar +250 mL de Água'),
-              onTap: () {
-                Navigator.pop(ctx);
-                c.logSpontaneousEntry(
-                  name: 'Hidratação (Copo 250 mL)',
-                  category: TreatmentCategory.activity,
-                  unit: 'mL',
-                  dose: 250,
-                  value1: 250,
-                );
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('+250 mL de água registrados!')),
-                );
               },
             ),
           ],
