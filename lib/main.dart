@@ -2020,7 +2020,12 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
         maxChildSize: 0.95,
         builder: (ctx, scrollCtrl) => ListView(
           controller: scrollCtrl,
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            20,
+            20,
+            24 + MediaQuery.viewPaddingOf(ctx).bottom,
+          ),
           children: [
             const Row(
               children: [
@@ -2371,7 +2376,12 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
         initialChildSize: 0.75,
         builder: (ctx, scrollCtrl) => ListView(
           controller: scrollCtrl,
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            20,
+            20,
+            24 + MediaQuery.viewPaddingOf(ctx).bottom,
+          ),
           children: [
             const Text(
               'Verificador Offline de Interações Medicamentosas',
@@ -2463,7 +2473,12 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
         initialChildSize: 0.75,
         builder: (ctx, scrollCtrl) => ListView(
           controller: scrollCtrl,
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            20,
+            20,
+            24 + MediaQuery.viewPaddingOf(ctx).bottom,
+          ),
           children: [
             const Text(
               'Mapa Anatômico de Rodízio de Injeção',
@@ -2795,7 +2810,9 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
             left: 20,
             right: 20,
             top: 20,
-            bottom: MediaQuery.viewInsetsOf(ctx).bottom + 20,
+            bottom: MediaQuery.viewInsetsOf(ctx).bottom +
+                MediaQuery.viewPaddingOf(ctx).bottom +
+                24,
           ),
           child: SingleChildScrollView(
             child: Column(
