@@ -469,12 +469,40 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
     );
   }
 
+  Future<void> _startInAppUpdate(
+    BuildContext context,
+    VersaoPublicada versao,
+  ) async {
+    final status = await Atualizacao.instancia.baixarEInstalar(versao);
+    if (!context.mounted) return;
+    if (status == 'PERMISSION_REQUIRED') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Autorize o DrogaBit a instalar atualizações e toque em Atualizar agora novamente.',
+          ),
+        ),
+      );
+    } else if (status == 'ERROR') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Não foi possível baixar a atualização agora. Verifique sua conexão.',
+          ),
+        ),
+      );
+    }
+  }
+
   Widget _buildUpdateNoticeCard(BuildContext context, VersaoPublicada versao) {
     final cores = Theme.of(context).colorScheme;
+    final upd = Atualizacao.instancia;
+    final pct = upd.progresso != null ? (upd.progresso! * 100).round() : null;
+
     return Card(
       color: cores.primaryContainer,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 6),
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -494,39 +522,38 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
               ],
             ),
             Padding(
-              padding: const EdgeInsets.only(left: 36, top: 4, right: 8),
+              padding: const EdgeInsets.only(left: 36, top: 4, right: 4),
               child: Text(
-                'Baixe o arquivo e toque em Atualizar. Seus medicamentos e registros continuam salvos no celular.',
+                upd.baixando
+                    ? (pct != null
+                        ? 'Baixando atualização ($pct%)...'
+                        : 'Baixando atualização...')
+                    : 'Atualize direto por aqui. Seus medicamentos e registros continuam salvos no celular.',
                 style: TextStyle(color: cores.onPrimaryContainer, fontSize: 13),
               ),
             ),
-            const SizedBox(height: 6),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: Atualizacao.instancia.dispensar,
-                  child: const Text('Agora não'),
-                ),
-                const SizedBox(width: 4),
-                FilledButton.icon(
-                  icon: const Icon(Icons.download, size: 18),
-                  label: const Text('Baixar atualização'),
-                  onPressed: () async {
-                    final ok = await Atualizacao.instancia.abrirDownload(versao);
-                    if (!ok && context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Não foi possível abrir o navegador para baixar a atualização.',
-                          ),
-                        ),
-                      );
-                    }
-                  },
-                ),
-              ],
-            ),
+            if (upd.baixando) ...[
+              const SizedBox(height: 10),
+              LinearProgressIndicator(value: upd.progresso),
+              const SizedBox(height: 6),
+            ] else ...[
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: upd.dispensar,
+                    child: const Text('Agora não'),
+                  ),
+                  const SizedBox(width: 4),
+                  FilledButton.icon(
+                    icon: const Icon(Icons.download, size: 18),
+                    label: const Text('Atualizar agora'),
+                    onPressed: () => _startInAppUpdate(context, versao),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -2236,25 +2263,52 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
       if (nova != null) {
         showDialog<void>(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text('Nova versão disponível: ${nova.versao}'),
-            content: Text(
-              'Você está usando a versão $atual. Baixe o arquivo e toque em Atualizar; seus medicamentos continuam salvos no celular.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Agora não'),
-              ),
-              FilledButton.icon(
-                icon: const Icon(Icons.download, size: 18),
-                label: const Text('Baixar atualização'),
-                onPressed: () async {
-                  Navigator.pop(ctx);
-                  await Atualizacao.instancia.abrirDownload(nova);
-                },
-              ),
-            ],
+          barrierDismissible: false,
+          builder: (ctx) => ListenableBuilder(
+            listenable: Atualizacao.instancia,
+            builder: (ctx, _) {
+              final upd = Atualizacao.instancia;
+              final pct =
+                  upd.progresso != null ? (upd.progresso! * 100).round() : null;
+              return AlertDialog(
+                title: Text('Nova versão disponível: ${nova.versao}'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      upd.baixando
+                          ? (pct != null
+                              ? 'Baixando atualização ($pct%)...'
+                              : 'Baixando atualização...')
+                          : 'Você está usando a versão $atual. Atualize direto por aqui; seus medicamentos continuam salvos no celular.',
+                    ),
+                    if (upd.baixando) ...[
+                      const SizedBox(height: 14),
+                      LinearProgressIndicator(value: upd.progresso),
+                    ],
+                  ],
+                ),
+                actions: upd.baixando
+                    ? const []
+                    : [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('Agora não'),
+                        ),
+                        FilledButton.icon(
+                          icon: const Icon(Icons.download, size: 18),
+                          label: const Text('Atualizar agora'),
+                          onPressed: () async {
+                            await _startInAppUpdate(context, nova);
+                            if (ctx.mounted && !Atualizacao.instancia.baixando) {
+                              Navigator.pop(ctx);
+                            }
+                          },
+                        ),
+                      ],
+              );
+            },
           ),
         );
       } else {

@@ -11,13 +11,16 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.util.Base64
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -41,6 +44,50 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "getStorageDir" -> {
                         result.success(applicationContext.filesDir.absolutePath)
+                    }
+                    "getUpdateCacheDir" -> {
+                        val dir = File(applicationContext.cacheDir, "updates")
+                        if (!dir.exists()) dir.mkdirs()
+                        result.success(dir.absolutePath)
+                    }
+                    "installApk" -> {
+                        val path = call.argument<String>("path") ?: ""
+                        val apkFile = File(path)
+                        if (!apkFile.exists()) {
+                            result.success("NOT_FOUND")
+                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                            !packageManager.canRequestPackageInstalls()
+                        ) {
+                            try {
+                                val permIntent = Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:$packageName")
+                                ).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                startActivity(permIntent)
+                                result.success("PERMISSION_REQUIRED")
+                            } catch (e: Exception) {
+                                result.success("ERROR")
+                            }
+                        } else {
+                            try {
+                                val uri = FileProvider.getUriForFile(
+                                    this,
+                                    "$packageName.fileprovider",
+                                    apkFile
+                                )
+                                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                    setDataAndType(uri, "application/vnd.android.package-archive")
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                startActivity(installIntent)
+                                result.success("OK")
+                            } catch (e: Exception) {
+                                result.success("ERROR")
+                            }
+                        }
                     }
                     "getAppVersion" -> {
                         try {
