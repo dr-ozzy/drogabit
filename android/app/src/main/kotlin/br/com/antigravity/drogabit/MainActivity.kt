@@ -172,7 +172,25 @@ class MainActivity : FlutterActivity() {
                                 val body = m["body"]?.toString() ?: "Confira seu medicamento no DrogaBit."
                                 val hour = (m["hour"] as? Number)?.toInt() ?: 8
                                 val minute = (m["minute"] as? Number)?.toInt() ?: 0
-                                ReminderItem(id = id, title = title, body = body, hour = hour, minute = minute)
+                                val treatmentId = m["treatmentId"]?.toString() ?: ""
+                                val treatmentName = m["treatmentName"]?.toString() ?: ""
+                                val profileId = m["profileId"]?.toString() ?: "p_titular"
+                                val scheduledTime = m["scheduledTime"]?.toString() ?: "08:00"
+                                val dose = (m["dose"] as? Number)?.toDouble() ?: 1.0
+                                val unit = m["unit"]?.toString() ?: "comprimido(s)"
+                                ReminderItem(
+                                    id = id,
+                                    title = title,
+                                    body = body,
+                                    hour = hour,
+                                    minute = minute,
+                                    treatmentId = treatmentId,
+                                    treatmentName = treatmentName,
+                                    profileId = profileId,
+                                    scheduledTime = scheduledTime,
+                                    dose = dose,
+                                    unit = unit
+                                )
                             }
                             ReminderScheduler.syncAll(applicationContext, items)
                             result.success(items.size)
@@ -185,7 +203,28 @@ class MainActivity : FlutterActivity() {
                             val id = call.argument<Int>("id") ?: 1
                             val title = call.argument<String>("title") ?: "Hora do remédio"
                             val body = call.argument<String>("body") ?: "Confira seu medicamento no DrogaBit."
-                            ReminderScheduler.scheduleSnooze10Min(applicationContext, id, title, body)
+                            val treatmentId = call.argument<String>("treatmentId") ?: ""
+                            val treatmentName = call.argument<String>("treatmentName") ?: ""
+                            val profileId = call.argument<String>("profileId") ?: "p_titular"
+                            val scheduledTime = call.argument<String>("scheduledTime") ?: "08:00"
+                            val dose = (call.argument<Number>("dose"))?.toDouble() ?: 1.0
+                            val unit = call.argument<String>("unit") ?: "comprimido(s)"
+                            ReminderScheduler.scheduleSnooze10Min(
+                                applicationContext,
+                                ReminderItem(
+                                    id = id,
+                                    title = title,
+                                    body = body,
+                                    hour = 8,
+                                    minute = 0,
+                                    treatmentId = treatmentId,
+                                    treatmentName = treatmentName,
+                                    profileId = profileId,
+                                    scheduledTime = scheduledTime,
+                                    dose = dose,
+                                    unit = unit
+                                )
+                            )
                             result.success(true)
                         } catch (e: Exception) {
                             result.success(false)

@@ -138,6 +138,19 @@ class DrogaBitController extends ChangeNotifier {
     await syncScheduledReminders();
   }
 
+  Future<void> reloadFromDisk() async {
+    try {
+      final file = await _getDbFile();
+      if (await file.exists()) {
+        final content = await file.readAsString();
+        if (content.trim().isNotEmpty) {
+          _importFromJsonMap(jsonDecode(content) as Map<String, dynamic>);
+          notifyListeners();
+        }
+      }
+    } catch (_) {}
+  }
+
   Future<void> syncScheduledReminders() async {
     final payload = <Map<String, dynamic>>[];
     for (final item in _treatments) {
@@ -159,6 +172,12 @@ class DrogaBitController extends ChangeNotifier {
           'body': '$timeStr • $doseStr ${item.unit}',
           'hour': hour.clamp(0, 23),
           'minute': minute.clamp(0, 59),
+          'treatmentId': item.id,
+          'treatmentName': item.name,
+          'profileId': item.profileId,
+          'scheduledTime': timeStr,
+          'dose': dose,
+          'unit': item.unit,
         });
       }
     }
@@ -719,6 +738,12 @@ class DrogaBitController extends ChangeNotifier {
         'id': stableId == 0 ? 1 : stableId,
         'title': 'Hora do remédio: ${item.name}',
         'body': '$scheduledTime • $doseStr ${item.unit}',
+        'treatmentId': item.id,
+        'treatmentName': item.name,
+        'profileId': item.profileId,
+        'scheduledTime': scheduledTime,
+        'dose': dose,
+        'unit': item.unit,
       });
     } catch (_) {}
     notifyListeners();

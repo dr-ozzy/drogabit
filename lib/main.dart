@@ -71,7 +71,8 @@ class DrogaBitAdaptiveShell extends StatefulWidget {
   State<DrogaBitAdaptiveShell> createState() => _DrogaBitAdaptiveShellState();
 }
 
-class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
+class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell>
+    with WidgetsBindingObserver {
   int _selectedIndex = 0;
   String? _selectedTreatmentIdForTablet;
 
@@ -80,7 +81,21 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     Atualizacao.instancia.verificar();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      c.reloadFromDisk();
+    }
   }
 
   @override
