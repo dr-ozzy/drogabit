@@ -773,7 +773,24 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
               onPressed: () => _handleConfirmTaskInteraction(context, task),
               child: const Text('Tomar'),
             ),
-            const SizedBox(width: 6),
+            IconButton(
+              tooltip: 'Adiar 10 min',
+              icon: const Icon(Icons.snooze, size: 20),
+              onPressed: () {
+                c.snoozeTask(
+                  item: item,
+                  scheduledTime: task.scheduledTime,
+                  minutes: 10,
+                );
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Lembrete de ${item.name} adiado por 10 minutos.',
+                    ),
+                  ),
+                );
+              },
+            ),
             TextButton(
               onPressed: () => c.skipTask(
                 item: item,
@@ -2666,9 +2683,54 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
     final doseCtrl = TextEditingController(
       text: (existing?.dosePerIntake ?? 1).toStringAsFixed(0),
     );
-    final timesCtrl = TextEditingController(
-      text: (existing?.times ?? const ['08:00', '20:00']).join(', '),
-    );
+    final selectedTimes = List<String>.from(
+      existing != null && existing.times.isNotEmpty
+          ? existing.times
+          : const ['08:00'],
+    )..sort();
+
+    TimeOfDay parseTime(String hhmm) {
+      final parts = hhmm.split(':');
+      final h = parts.isNotEmpty ? (int.tryParse(parts[0]) ?? 8) : 8;
+      final m = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
+      return TimeOfDay(hour: h.clamp(0, 23), minute: m.clamp(0, 59));
+    }
+
+    String formatTime(TimeOfDay t) =>
+        '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+    Future<void> pickTime(
+      BuildContext sheetCtx,
+      StateSetter setStateSheet, {
+      int? editIndex,
+    }) async {
+      final initial = editIndex != null
+          ? parseTime(selectedTimes[editIndex])
+          : (selectedTimes.isNotEmpty
+              ? parseTime(selectedTimes.last)
+              : const TimeOfDay(hour: 8, minute: 0));
+      final picked = await showTimePicker(
+        context: sheetCtx,
+        initialTime: initial,
+        initialEntryMode: TimePickerEntryMode.dial,
+        helpText: 'Selecionar horário',
+        cancelText: 'Cancelar',
+        confirmText: 'OK',
+      );
+      if (picked == null) return;
+      final formatted = formatTime(picked);
+      setStateSheet(() {
+        if (editIndex != null) {
+          selectedTimes[editIndex] = formatted;
+        } else if (!selectedTimes.contains(formatted)) {
+          selectedTimes.add(formatted);
+        }
+        final unique = selectedTimes.toSet().toList()..sort();
+        selectedTimes
+          ..clear()
+          ..addAll(unique);
+      });
+    }
     final stockCtrl = TextEditingController(
       text: (existing?.currentStock ?? 30).toStringAsFixed(0),
     );
@@ -2865,12 +2927,41 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
                   },
                 ),
                 const SizedBox(height: 10),
-                TextField(
-                  controller: timesCtrl,
+                InputDecorator(
                   decoration: const InputDecoration(
-                    labelText: 'Horários separados por vírgula (HH:mm)',
-                    hintText: '08:00, 20:00',
+                    labelText: 'Horários',
                     border: OutlineInputBorder(),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                  ),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (var i = 0; i < selectedTimes.length; i++)
+                        InputChip(
+                          avatar: const Icon(Icons.schedule, size: 18),
+                          label: Text(
+                            selectedTimes[i],
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          onPressed: () =>
+                              pickTime(ctx, setStateSheet, editIndex: i),
+                          onDeleted: selectedTimes.length > 1
+                              ? () => setStateSheet(
+                                    () => selectedTimes.removeAt(i),
+                                  )
+                              : null,
+                        ),
+                      ActionChip(
+                        avatar: const Icon(Icons.add, size: 18),
+                        label: const Text('Adicionar horário'),
+                        onPressed: () => pickTime(ctx, setStateSheet),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -3034,11 +3125,7 @@ class _DrogaBitAdaptiveShellState extends State<DrogaBitAdaptiveShell> {
                     onPressed: () {
                       final name = nameCtrl.text.trim();
                       if (name.isEmpty) return;
-                      final parsedTimes = timesCtrl.text
-                          .split(',')
-                          .map((s) => s.trim())
-                          .where((s) => s.isNotEmpty)
-                          .toList();
+                      final parsedTimes = List<String>.from(selectedTimes);
                       final steps = useTapering
                           ? <TaperingStep>[
                               TaperingStep(

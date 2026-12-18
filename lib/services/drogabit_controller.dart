@@ -132,6 +132,39 @@ class DrogaBitController extends ChangeNotifier {
     }
     _isLoaded = true;
     notifyListeners();
+    try {
+      await _nativeChannel.invokeMethod('requestNotificationPermission');
+    } catch (_) {}
+    await syncScheduledReminders();
+  }
+
+  Future<void> syncScheduledReminders() async {
+    final payload = <Map<String, dynamic>>[];
+    for (final item in _treatments) {
+      if (item.isPaused || item.frequencyType == FrequencyType.asNeeded) {
+        continue;
+      }
+      for (final timeStr in item.times) {
+        final parts = timeStr.split(':');
+        if (parts.length < 2) continue;
+        final hour = int.tryParse(parts[0].trim());
+        final minute = int.tryParse(parts[1].trim());
+        if (hour == null || minute == null) continue;
+        final dose = item.effectiveDoseForDate(DateTime.now());
+        final doseStr = dose.toStringAsFixed(dose % 1 == 0 ? 0 : 1);
+        final stableId = ('${item.id}_$timeStr').hashCode & 0x0FFFFFFF;
+        payload.add({
+          'id': stableId == 0 ? 1 : stableId,
+          'title': 'Hora do remédio: ${item.name}',
+          'body': '$timeStr • $doseStr ${item.unit}',
+          'hour': hour.clamp(0, 23),
+          'minute': minute.clamp(0, 59),
+        });
+      }
+    }
+    try {
+      await _nativeChannel.invokeMethod('syncReminders', {'items': payload});
+    } catch (_) {}
   }
 
   Future<void> _fetchSecurityAudit() async {
@@ -336,6 +369,7 @@ class DrogaBitController extends ChangeNotifier {
     ];
     _activeProfileId = 'p_titular';
     await _saveToDisk();
+    await syncScheduledReminders();
     notifyListeners();
   }
 
@@ -402,6 +436,7 @@ class DrogaBitController extends ChangeNotifier {
     }
     if (changedCount > 0) {
       await _saveToDisk();
+      await syncScheduledReminders();
       notifyListeners();
     }
     return changedCount;
@@ -676,6 +711,16 @@ class DrogaBitController extends ChangeNotifier {
     );
 
     await _saveToDisk();
+    try {
+      final dose = item.effectiveDoseForDate(_selectedDate);
+      final doseStr = dose.toStringAsFixed(dose % 1 == 0 ? 0 : 1);
+      final stableId = ('${item.id}_$scheduledTime').hashCode & 0x0FFFFFFF;
+      await _nativeChannel.invokeMethod('snoozeReminder10Min', {
+        'id': stableId == 0 ? 1 : stableId,
+        'title': 'Hora do remédio: ${item.name}',
+        'body': '$scheduledTime • $doseStr ${item.unit}',
+      });
+    } catch (_) {}
     notifyListeners();
   }
 
@@ -825,12 +870,14 @@ class DrogaBitController extends ChangeNotifier {
       _treatments.add(item);
     }
     await _saveToDisk();
+    await syncScheduledReminders();
     notifyListeners();
   }
 
   Future<void> deleteTreatment(String id) async {
     _treatments.removeWhere((t) => t.id == id);
     await _saveToDisk();
+    await syncScheduledReminders();
     notifyListeners();
   }
 
@@ -840,6 +887,7 @@ class DrogaBitController extends ChangeNotifier {
       _treatments[idx] =
           _treatments[idx].copyWith(isPaused: !_treatments[idx].isPaused);
       await _saveToDisk();
+      await syncScheduledReminders();
       notifyListeners();
     }
   }

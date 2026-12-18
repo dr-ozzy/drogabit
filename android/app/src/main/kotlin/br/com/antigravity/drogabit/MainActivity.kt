@@ -163,6 +163,34 @@ class MainActivity : FlutterActivity() {
                         val shown = postLocalNotification(id, title, body)
                         result.success(shown)
                     }
+                    "syncReminders" -> {
+                        try {
+                            val rawList = call.argument<List<Map<String, Any?>>>("items") ?: emptyList()
+                            val items = rawList.mapNotNull { m ->
+                                val id = (m["id"] as? Number)?.toInt() ?: return@mapNotNull null
+                                val title = m["title"]?.toString() ?: "Hora do remédio"
+                                val body = m["body"]?.toString() ?: "Confira seu medicamento no DrogaBit."
+                                val hour = (m["hour"] as? Number)?.toInt() ?: 8
+                                val minute = (m["minute"] as? Number)?.toInt() ?: 0
+                                ReminderItem(id = id, title = title, body = body, hour = hour, minute = minute)
+                            }
+                            ReminderScheduler.syncAll(applicationContext, items)
+                            result.success(items.size)
+                        } catch (e: Exception) {
+                            result.success(0)
+                        }
+                    }
+                    "snoozeReminder10Min" -> {
+                        try {
+                            val id = call.argument<Int>("id") ?: 1
+                            val title = call.argument<String>("title") ?: "Hora do remédio"
+                            val body = call.argument<String>("body") ?: "Confira seu medicamento no DrogaBit."
+                            ReminderScheduler.scheduleSnooze10Min(applicationContext, id, title, body)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    }
                     "shareText" -> {
                         val title = call.argument<String>("title") ?: "Relatório DrogaBit"
                         val content = call.argument<String>("content") ?: ""

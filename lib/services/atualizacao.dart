@@ -37,7 +37,7 @@ class Atualizacao extends ChangeNotifier {
   static const _endereco =
       'https://api.github.com/repos/dr-ozzy/drogabit/releases/latest';
   static const _intervalo = Duration(hours: 20);
-  static const _versaoFallback = '1.4.4';
+  static const _versaoFallback = '1.5.0';
 
   String? instalada;
   VersaoPublicada? nova;
