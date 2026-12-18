@@ -12,19 +12,19 @@ class VersaoPublicada {
     this.apk,
   });
 
-  /// Número da versão, sem o "v" (ex.: "1.4.3").
+  /// Número da versão, sem o "v" (ex.: "1.5.2").
   final String versao;
 
   /// Página da versão no GitHub.
   final String pagina;
 
-  /// Endereço direto do arquivo .apk no GitHub Releases.
+  /// Endereço direto do arquivo .apk (baixa no navegador).
   final String? apk;
 
   String get endereco => apk ?? pagina;
 }
 
-/// Procura e baixa versões novas do DrogaBit diretamente das Releases do GitHub.
+/// Procura versão nova do DrogaBit nas Releases públicas do GitHub.
 ///
 /// Consulta no máximo 1 vez a cada 20 horas ao abrir o app (ou quando o
 /// usuário toca em "Procurar atualização"). Nenhum dado pessoal ou de saúde
@@ -37,16 +37,11 @@ class Atualizacao extends ChangeNotifier {
   static const _endereco =
       'https://api.github.com/repos/dr-ozzy/drogabit/releases/latest';
   static const _intervalo = Duration(hours: 20);
-  static const _versaoFallback = '1.5.1';
+  static const _versaoFallback = '1.5.2';
 
   String? instalada;
   VersaoPublicada? nova;
   String? _dispensada;
-
-  bool baixando = false;
-  double? progresso;
-  String? _arquivoBaixadoVersao;
-  String? _arquivoBaixadoPath;
 
   /// Versão nova que ainda não foi dispensada pelo usuário.
   VersaoPublicada? get aviso =>
@@ -75,124 +70,8 @@ class Atualizacao extends ChangeNotifier {
     }
   }
 
-  /// Baixa o APK diretamente dentro do app e abre o instalador nativo do Android.
-  /// Retorna: "OK", "PERMISSION_REQUIRED", "FALLBACK_BROWSER" ou "ERROR".
-  Future<String> baixarEInstalar(VersaoPublicada versao) async {
-    if (baixando) return 'BUSY';
-    final apkUrl = versao.apk;
-    if (apkUrl == null || !_doGitHub(apkUrl)) {
-      final opened = await abrirDownload(versao);
-      return opened ? 'FALLBACK_BROWSER' : 'ERROR';
-    }
-
-    // Se já baixou esta versão e voltou da tela de permissão, instala direto.
-    if (_arquivoBaixadoVersao == versao.versao &&
-        _arquivoBaixadoPath != null &&
-        await File(_arquivoBaixadoPath!).exists()) {
-      final status = await _channel.invokeMethod<String>(
-        'installApk',
-        {'path': _arquivoBaixadoPath},
-      );
-      return status ?? 'ERROR';
-    }
-
-    baixando = true;
-    progresso = 0.0;
-    notifyListeners();
-
-    HttpClient? client;
-    IOSink? sink;
-    try {
-      final cacheDir =
-          await _channel.invokeMethod<String>('getUpdateCacheDir');
-      if (cacheDir == null || cacheDir.isEmpty) {
-        final opened = await abrirDownload(versao);
-        return opened ? 'FALLBACK_BROWSER' : 'ERROR';
-      }
-
-      final filePath = '$cacheDir/drogabit-${versao.versao}.apk';
-      final file = File(filePath);
-      if (await file.exists()) {
-        await file.delete();
-      }
-
-      client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
-      final req = await client.getUrl(Uri.parse(apkUrl));
-      req.headers.set('User-Agent', 'DrogaBit (app livre; Android)');
-      req.followRedirects = true;
-      req.maxRedirects = 8;
-
-      final res = await req.close().timeout(const Duration(seconds: 30));
-      if (res.statusCode != 200) {
-        throw HttpException('HTTP ${res.statusCode}');
-      }
-
-      final totalBytes = res.contentLength;
-      int received = 0;
-      sink = file.openWrite();
-
-      await for (final chunk in res) {
-        sink.add(chunk);
-        received += chunk.length;
-        if (totalBytes > 0) {
-          progresso = (received / totalBytes).clamp(0.0, 1.0);
-        } else {
-          progresso = null;
-        }
-        notifyListeners();
-      }
-
-      await sink.flush();
-      await sink.close();
-      sink = null;
-
-      _arquivoBaixadoVersao = versao.versao;
-      _arquivoBaixadoPath = filePath;
-
-      final status = await _channel.invokeMethod<String>(
-        'installApk',
-        {'path': filePath},
-      );
-      return status ?? 'ERROR';
-    } catch (_) {
-      return 'ERROR';
-    } finally {
-      try {
-        await sink?.close();
-      } catch (_) {}
-      client?.close(force: true);
-      baixando = false;
-      progresso = null;
-      notifyListeners();
-    }
-  }
-
-  /// Remove arquivos .apk antigos deixados no cache após uma atualização.
-  Future<void> limparInstaladoresAntigos() async {
-    if (baixando) return;
-    try {
-      final cacheDir =
-          await _channel.invokeMethod<String>('getUpdateCacheDir');
-      if (cacheDir == null || cacheDir.isEmpty) return;
-      final dir = Directory(cacheDir);
-      if (!await dir.exists()) return;
-      await for (final entity in dir.list()) {
-        if (entity is File && entity.path.toLowerCase().endsWith('.apk')) {
-          try {
-            await entity.delete();
-          } catch (_) {}
-        }
-      }
-      _arquivoBaixadoVersao = null;
-      _arquivoBaixadoPath = null;
-    } catch (_) {}
-  }
-
   /// Consulta o GitHub. Sem [forcar], respeita o intervalo de 20 horas.
   Future<VersaoPublicada?> verificar({bool forcar = false}) async {
-    if (!forcar) {
-      await limparInstaladoresAntigos();
-    }
     HttpClient? client;
     try {
       int ultimaMs = 0;

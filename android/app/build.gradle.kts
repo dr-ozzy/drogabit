@@ -31,7 +31,7 @@ android {
         versionName = flutter.versionName
     }
 
-    val keystorePropsFile = rootProject.file("key.properties")
+    val keystorePropsFile = file("D:/IA/android/chaves/dr-ozzy.properties")
     val keystoreProps = Properties()
     if (keystorePropsFile.exists()) {
         keystorePropsFile.inputStream().use { keystoreProps.load(it) }
