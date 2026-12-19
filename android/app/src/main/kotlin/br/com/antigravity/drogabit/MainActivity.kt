@@ -400,7 +400,8 @@ class MainActivity : FlutterActivity() {
             val pendingIntent = PendingIntent.getActivity(this, id, intent, pendingFlags)
 
             val notification = NotificationCompat.Builder(this, notifChannelId)
-                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setSmallIcon(R.drawable.ic_stat_drogabit)
+                .setColor(0xFF00B4D8.toInt())
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
